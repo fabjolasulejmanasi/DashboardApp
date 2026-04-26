@@ -1,0 +1,140 @@
+﻿@{
+    ViewData["Title"] = "Dashboard";
+    Layout = "_Layout";
+}
+
+<link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/jquery.dataTables.min.css"/>
+
+<h2 class="mb-4">Dashboard</h2>
+
+
+<div class="row mb-4">
+    <div class="col-md-4">
+        <div class="card text-white bg-primary p-3">
+            <div id="usersCount" class="fs-1 fw-bold">--</div>
+            <div>Përdorues</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card text-white bg-info p-3">
+            <div>
+                <span id="salesTotal" class="fs-1 fw-bold">--</span>
+                <span id="salesGrowth" class="ms-2"></span>
+            </div>
+            <div>Shitje</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card text-white bg-warning p-3">
+            <div id="ordersCount" class="fs-1 fw-bold">--</div>
+            <div>Porosi</div>
+        </div>
+    </div>
+</div>
+
+
+<div class="card mb-4 p-3">
+    <h5>Produktet</h5>
+    <table id="productsTable" class="display w-100">
+        <thead>
+            <tr><th>Emri</th><th>Sasia</th><th>Çmimi</th></tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+</div>
+
+
+<div class="row">
+    <div class="col-md-6">
+        <div class="card p-3">
+            <h5>Porosi sipas muajve</h5>
+            <canvas id="barChart"></canvas>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card p-3">
+            <h5>Shitjet 2026</h5>
+            <canvas id="lineChart"></canvas>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+const months = ["Jan","Feb","Mar","Apr","Maj","Qer","Kor","Gus","Sht","Tet","Nën","Dhj"];
+
+
+fetch('/api/ReportApi/users-count')
+    .then(r => r.json())
+    .then(d => document.getElementById('usersCount').textContent = d.count);
+
+
+fetch('/api/ReportApi/sales-this-month')
+    .then(r => r.json())
+    .then(d => {
+        document.getElementById('salesTotal').textContent = '$' + d.total.toFixed(2);
+        const g = document.getElementById('salesGrowth');
+        if (d.growth > 0) g.innerHTML = `<small>(${d.growth}% ↑)</small>`;
+        else if (d.growth < 0) g.innerHTML = `<small>(${Math.abs(d.growth)}% ↓)</small>`;
+    });
+
+
+fetch('/api/ReportApi/orders-count')
+    .then(r => r.json())
+    .then(d => document.getElementById('ordersCount').textContent = d.count);
+
+
+fetch('/api/ReportApi/products')
+    .then(r => r.json())
+    .then(data => {
+        $('#productsTable').DataTable({
+            data: data,
+            columns: [
+                { data: 'name',  title: 'Emri' },
+                { data: 'stock', title: 'Sasia' },
+                { data: 'price', title: 'Çmimi', render: v => '$' + parseFloat(v).toFixed(2) }
+            ],
+            paging: false,
+            info: false,
+            ordering: true,
+            searching: true,
+            language: {
+                search: "Kërko:"
+            }
+        });
+    });
+
+
+fetch('/api/ReportApi/orders-by-month')
+    .then(r => r.json())
+    .then(data => {
+        const labels = data.map(d => months[d.month-1] + ' ' + d.year);
+        const values = data.map(d => d.count);
+        new Chart(document.getElementById('barChart'), {
+            type: 'bar',
+            data: {
+                labels,
+                datasets: [{ label: 'Porosi', data: values, backgroundColor: '#0d6efd' }]
+            }
+        });
+    });
+
+
+fetch('/api/ReportApi/sales-by-month-2026')
+    .then(r => r.json())
+    .then(data => {
+        const labels = data.map(d => months[d.month-1]);
+        const values = data.map(d => d.total);
+        new Chart(document.getElementById('lineChart'), {
+            type: 'line',
+            data: {
+                labels,
+                datasets: [{ label: 'Shitje ($)', data: values,
+                    borderColor: '#198754', fill: false, tension: 0.3 }]
+            }
+        });
+    });
+</script>
+}
